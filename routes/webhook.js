@@ -1,6 +1,7 @@
 const express = require('express');
 const verifySignature = require('../middleware/verifySignature');
 const Event = require('../models/Event');
+const { processEvent } = require('../workers/eventProcessor');
 
 const router = express.Router();
 
@@ -33,8 +34,13 @@ router.post('/', verifySignature, async (req, res) => {
     throw err;
   }
 
-  // TODO: rule matching + DM dispatch, wired in off the request path so we
-  // never risk missing the 5s response budget on a slow outbound call.
+  // Off the request path so a slow rule-match/DM-send never risks the 5s
+  // response budget.
+  setImmediate(() => {
+    processEvent(event).catch((err) => {
+      console.error('processEvent failed', event.eventId, err);
+    });
+  });
 
   res.sendStatus(200);
 });

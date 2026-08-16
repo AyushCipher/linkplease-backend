@@ -3,6 +3,7 @@ const express = require('express');
 const { connectDb } = require('./config/db');
 const rulesRouter = require('./routes/rules');
 const webhookRouter = require('./routes/webhook');
+const dmWorker = require('./workers/dmWorker');
 
 const app = express();
 
@@ -26,6 +27,7 @@ const PORT = process.env.PORT || 3000;
 
 async function start() {
   await connectDb();
+  dmWorker.start();
   app.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);
   });

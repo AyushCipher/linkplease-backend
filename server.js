@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const { connectDb } = require('./config/db');
+const rulesRouter = require('./routes/rules');
 
 const app = express();
 
@@ -16,6 +17,8 @@ app.use(express.json({
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+
+app.use('/rules', rulesRouter);
 
 const PORT = process.env.PORT || 3000;
 

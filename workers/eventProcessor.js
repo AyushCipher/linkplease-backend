@@ -2,7 +2,7 @@ const Rule = require('../models/Rule');
 const RuleMatch = require('../models/RuleMatch');
 const DeletedComment = require('../models/DeletedComment');
 const Dm = require('../models/Dm');
-const { increment } = require('../models/Counter');
+const DuplicateBlock = require('../models/DuplicateBlock');
 
 async function processEvent(event) {
   if (event.eventType === 'comment.deleted') {
@@ -35,6 +35,13 @@ async function handleDeleted(event) {
   );
 }
 
+async function matchRules(text) {
+  if (typeof text !== 'string') return [];
+  const rules = await Rule.find({});
+  const lowerText = text.toLowerCase();
+  return rules.filter((rule) => lowerText.includes(rule.keywordLower));
+}
+
 async function handleCreated(event) {
   const { commentId, fromUserId, text } = event;
   if (!commentId || !fromUserId || typeof text !== 'string') return;
@@ -45,12 +52,30 @@ async function handleCreated(event) {
   const alreadyDeleted = await DeletedComment.findOne({ commentId });
   if (alreadyDeleted) return;
 
-  const rules = await Rule.find({});
-  const lowerText = text.toLowerCase();
-  const matchedRules = rules.filter((rule) => lowerText.includes(rule.keywordLower));
+  const matchedRules = await matchRules(text);
 
   for (const rule of matchedRules) {
     await tryClaimAndQueue(rule, fromUserId, commentId);
+  }
+}
+
+// Called when the webhook layer detects a duplicate event_id (a
+// redelivery). The original delivery already claimed/sent (or is in the
+// process of doing so), so this redelivery never reaches handleCreated --
+// but it's still a DM we correctly chose not to send a second time, so it
+// belongs in the same audit trail as a RuleMatch collision.
+async function recordRedeliveryDuplicate({ eventType, commentId, fromUserId, text }) {
+  if (eventType !== 'comment.created') return;
+  if (!commentId || !fromUserId) return;
+
+  const matchedRules = await matchRules(text);
+  for (const rule of matchedRules) {
+    await DuplicateBlock.create({
+      reason: 'event_redelivered',
+      ruleId: rule.ruleId,
+      userId: fromUserId,
+      commentId
+    });
   }
 }
 
@@ -59,10 +84,9 @@ async function tryClaimAndQueue(rule, userId, commentId) {
     await RuleMatch.create({ ruleId: rule.ruleId, userId, commentId });
   } catch (err) {
     if (err.code === 11000) {
-      // This user already has (or is getting) a DM for this rule --
-      // either a redelivered event, or a different comment that matched
-      // the same rule from the same user.
-      await increment('duplicates_blocked');
+      // A different comment from this same user already matched (and
+      // claimed) this rule.
+      await DuplicateBlock.create({ reason: 'already_claimed', ruleId: rule.ruleId, userId, commentId });
       return;
     }
     throw err;
@@ -78,4 +102,4 @@ async function tryClaimAndQueue(rule, userId, commentId) {
   });
 }
 
-module.exports = { processEvent };
+module.exports = { processEvent, recordRedeliveryDuplicate };

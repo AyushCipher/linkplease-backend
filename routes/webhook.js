@@ -1,7 +1,7 @@
 const express = require('express');
 const verifySignature = require('../middleware/verifySignature');
 const Event = require('../models/Event');
-const { processEvent } = require('../workers/eventProcessor');
+const { processEvent, recordRedeliveryDuplicate } = require('../workers/eventProcessor');
 
 const router = express.Router();
 
@@ -28,7 +28,16 @@ router.post('/', verifySignature, async (req, res) => {
   } catch (err) {
     if (err.code === 11000) {
       // Redelivery of an event we already stored. Ack it (the sender
-      // shouldn't keep retrying) but nothing new to persist.
+      // shouldn't keep retrying), but still record it if it would have
+      // matched a rule -- it's a DM we correctly chose not to send again.
+      setImmediate(() => {
+        recordRedeliveryDuplicate({
+          eventType: event_type,
+          commentId: data && data.comment_id,
+          fromUserId: data && data.from && data.from.user_id,
+          text: data && data.text
+        }).catch((e) => console.error('recordRedeliveryDuplicate failed', event_id, e));
+      });
       return res.sendStatus(200);
     }
     throw err;

@@ -3,6 +3,7 @@ const express = require('express');
 const { connectDb } = require('./config/db');
 const rulesRouter = require('./routes/rules');
 const webhookRouter = require('./routes/webhook');
+const statsRouter = require('./routes/stats');
 const dmWorker = require('./workers/dmWorker');
 
 const app = express();
@@ -22,6 +23,7 @@ app.get('/health', (req, res) => {
 
 app.use('/rules', rulesRouter);
 app.use('/webhook', webhookRouter);
+app.use('/stats', statsRouter);
 
 const PORT = process.env.PORT || 3000;
 

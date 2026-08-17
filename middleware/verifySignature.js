@@ -29,7 +29,8 @@ function verifySignature(req, res, next) {
       // Diagnostic only: never logs the secret itself, just enough to
       // detect a length/whitespace mismatch against what's expected.
       secretLength: secret ? secret.length : 0,
-      secretHash: crypto.createHash('sha256').update(secret || '').digest('hex').slice(0, 12)
+      secretHash: crypto.createHash('sha256').update(secret || '').digest('hex').slice(0, 12),
+      rawBodyPreview: req.rawBody ? req.rawBody.toString('utf8').slice(0, 300) : null
     });
     return res.status(401).json({ error: 'invalid_signature' });
   }

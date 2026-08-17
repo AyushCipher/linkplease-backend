@@ -21,6 +21,12 @@ function verifySignature(req, res, next) {
     crypto.timingSafeEqual(expectedBuf, providedBuf);
 
   if (!valid) {
+    console.log('signature verification failed', {
+      headerPresent: Boolean(req.get('X-PseudoGram-Signature')),
+      rawBodyLength: req.rawBody ? req.rawBody.length : null,
+      expectedPrefix: expected.slice(0, 8),
+      providedPrefix: provided.slice(0, 8)
+    });
     return res.status(401).json({ error: 'invalid_signature' });
   }
 

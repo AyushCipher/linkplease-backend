@@ -5,17 +5,7 @@ const { processEvent, recordRedeliveryDuplicate } = require('../workers/eventPro
 
 const router = express.Router();
 
-router.post('/', (req, res, next) => {
-  // Diagnostic: confirms whether a request reached the app at all, before
-  // signature verification or any other logic runs.
-  console.log('webhook request received', {
-    ip: req.ip,
-    contentLength: req.get('Content-Length'),
-    hasSignatureHeader: Boolean(req.get('X-PseudoGram-Signature')),
-    userAgent: req.get('User-Agent')
-  });
-  next();
-}, verifySignature, async (req, res) => {
+router.post('/', verifySignature, async (req, res) => {
   const { event_id, event_type, sent_at, data } = req.body || {};
 
   if (!event_id || !event_type) {

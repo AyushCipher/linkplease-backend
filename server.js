@@ -5,6 +5,7 @@ const rulesRouter = require('./routes/rules');
 const webhookRouter = require('./routes/webhook');
 const statsRouter = require('./routes/stats');
 const dmWorker = require('./workers/dmWorker');
+const { getSigFailures } = require('./services/debugStore');
 
 const app = express();
 
@@ -24,6 +25,11 @@ app.get('/health', (req, res) => {
 app.use('/rules', rulesRouter);
 app.use('/webhook', webhookRouter);
 app.use('/stats', statsRouter);
+
+// Temporary, for diagnosing the deployed signature mismatch -- remove once resolved.
+app.get('/debug/sig-failures', (req, res) => {
+  res.json(getSigFailures());
+});
 
 const PORT = process.env.PORT || 3000;
 

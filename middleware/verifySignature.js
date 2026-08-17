@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { recordSigFailure } = require('../services/debugStore');
 
 // The signature is HMAC-SHA256 of the raw request body, using the API key
 // as the secret. We compare with timingSafeEqual (not ===) so response
@@ -21,12 +22,13 @@ function verifySignature(req, res, next) {
     crypto.timingSafeEqual(expectedBuf, providedBuf);
 
   if (!valid) {
-    console.log('signature verification failed', {
+    recordSigFailure({
       headerPresent: Boolean(req.get('X-PseudoGram-Signature')),
+      contentType: req.get('Content-Type'),
       rawBodyLength: req.rawBody ? req.rawBody.length : null,
       expectedPrefix: expected.slice(0, 8),
       providedPrefix: provided.slice(0, 8),
-      // Diagnostic only: never logs the secret itself, just enough to
+      // Diagnostic only: never records the secret itself, just enough to
       // detect a length/whitespace mismatch against what's expected.
       secretLength: secret ? secret.length : 0,
       secretHash: crypto.createHash('sha256').update(secret || '').digest('hex').slice(0, 12),
